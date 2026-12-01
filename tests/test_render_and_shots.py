@@ -40,6 +40,17 @@ def test_timeline_orders_speech_silence_and_screen():
     assert lines == expected
 
 
+def test_timeline_measures_silence_after_both_tracks_stop():
+    transcript = [
+        {"start": 0.0, "end": 20.0, "track": "app", "text": "Presentation"},
+        {"start": 3.0, "end": 4.0, "track": "mic", "text": "Yes"},
+        {"start": 12.0, "end": 13.0, "track": "mic", "text": "Okay"},
+        {"start": 28.0, "end": 29.0, "track": "app", "text": "Next"},
+    ]
+    md = render_timeline(transcript, [], {}, 8.0)
+    assert [line for line in md.splitlines() if "[silence " in line] == ["[00:20] [silence 8s]"]
+
+
 def test_stats_language_shares():
     stats = render_stats(TRANSCRIPT, SCREEN, 61, 1)
     assert "- duration: 01:01" in stats

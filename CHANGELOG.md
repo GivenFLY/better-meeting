@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- When speech segments overlap, `timeline.md` now measures silence from the end of
+  the last speech still in progress. A short microphone reply during a longer
+  app segment could previously mark part of that segment as silence.
+
 ## [0.5.0] - 2026-11-15
 
 ### Added
