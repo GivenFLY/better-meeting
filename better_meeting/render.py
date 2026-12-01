@@ -58,7 +58,8 @@ def render_timeline(
         if prev_end is not None and seg["start"] - prev_end >= pause_threshold:
             items.append((prev_end, "PAUSE", f"[silence {int(seg['start'] - prev_end)}s]"))
         items.append((seg["start"], "SPEECH", _tags(seg, tracks, multi) + seg["text"]))
-        prev_end = seg["end"]
+        if prev_end is None or seg["end"] > prev_end:
+            prev_end = seg["end"]
 
     for ev in screen:
         if ev["added"]:
