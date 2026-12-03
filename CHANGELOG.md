@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- `bm extract --force` now runs speech recognition again even when a previous
+  run saved transcription passes for the same provider, model and options.
+
 ## [0.5.0] - 2026-11-15
 
 ### Added

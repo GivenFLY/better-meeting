@@ -76,11 +76,17 @@ def _matches(data: Any, backend: AsrBackend, model: str, opts: dict[str, Any]) -
 
 
 def _cached_pass(
-    wav: Path, work: Path, backend: AsrBackend, lang: str | None, model: str, opts: dict[str, Any]
+    wav: Path,
+    work: Path,
+    backend: AsrBackend,
+    lang: str | None,
+    model: str,
+    opts: dict[str, Any],
+    force: bool,
 ) -> list[RawSegment]:
     cache = pass_path(work, backend, lang)
     label = backend.name if backend.single_pass else lang
-    cached = load(cache) if cache.exists() else {}
+    cached = load(cache) if not force and cache.exists() else {}
     if _matches(cached, backend, model, opts):
         segs: list[RawSegment] = cached["segments"]
         log(f"pass [{label}]: cached, {len(segs)} segments")
@@ -104,6 +110,8 @@ def transcribe(
     backend_name: str,
     work: Path,
     opts: dict[str, Any] | None = None,
+    *,
+    force: bool = False,
 ) -> list[Segment]:
     """Full-recording transcript, sorted by time. ``lang`` is a code or ``auto``."""
     opts = opts or {}
@@ -113,16 +121,16 @@ def transcribe(
     if backend.single_pass:
         if lang == "auto" and len(langs) > 1:
             log(f"{backend.name}: one pass for all languages, --langs has no effect")
-        segs = [public(s) for s in _cached_pass(wav, work, backend, None, model, opts)]
+        segs = [public(s) for s in _cached_pass(wav, work, backend, None, model, opts, force)]
         if lang != "auto":
             segs = [{**s, "lang": lang} for s in segs]
         _log_shares("languages: ", segs)
         return segs
 
     if lang != "auto":
-        return [public(s) for s in _cached_pass(wav, work, backend, lang, model, opts)]
+        return [public(s) for s in _cached_pass(wav, work, backend, lang, model, opts, force)]
 
-    passes = [_cached_pass(wav, work, backend, code, model, opts) for code in langs]
+    passes = [_cached_pass(wav, work, backend, code, model, opts, force) for code in langs]
     merged = [public(s) for s in merge_passes(passes)]
     _log_shares("merged: ", merged)
     return merged
