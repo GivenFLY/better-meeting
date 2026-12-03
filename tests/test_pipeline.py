@@ -83,6 +83,9 @@ def test_extract_end_to_end_and_cache(tmp_path, clip, fake_asr, fake_ocr):
     assert len(fake_asr.calls) == asr_calls
     assert len(fake_ocr.seen) > ocr_calls
 
+    assert run_extract(clip, out, "--force", "--only", "transcribe") == 0
+    assert [lang for lang, _ in fake_asr.calls[asr_calls:]] == ["uk", "en"]
+
 
 def test_changed_frame_interval_rebuilds_frames(tmp_path, clip, fake_asr, fake_ocr):
     out = tmp_path / "run"

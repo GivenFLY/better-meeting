@@ -56,7 +56,10 @@ def run_pipeline(a: argparse.Namespace) -> None:
     backend, model = resolve(a.asr_backend, a.asr_model)
     meta = pipeline_meta(a.lang, langs, model, backend.name, a.asr_opts)
     if _stale(f_transcript, work / "transcript.meta.json", meta, a.force):
-        save(f_transcript, transcribe(wav, a.lang, langs, model, backend.name, work, a.asr_opts))
+        segments = transcribe(
+            wav, a.lang, langs, model, backend.name, work, a.asr_opts, force=a.force
+        )
+        save(f_transcript, segments)
         save(work / "transcript.meta.json", meta)
     transcript = load(f_transcript)
     log(f"transcript: {len(transcript)} segments")
