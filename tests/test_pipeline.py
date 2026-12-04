@@ -1,7 +1,9 @@
 """End-to-end `bm extract` on a generated clip, with fake ASR/OCR providers."""
 
 import json
+import shutil
 import subprocess
+import wave
 
 import pytest
 
@@ -110,3 +112,45 @@ def test_changed_frame_interval_rebuilds_frames(tmp_path, clip, fake_asr, fake_o
     )
     second = sorted(p.name for p in (out / "thumbs").iterdir())
     assert len(second) < len(first)  # no stale thumbnails left
+
+
+def test_recordings_with_the_same_name_do_not_share_work(tmp_path, ffmpeg, fake_asr):
+    root = tmp_path / "runs"
+    recordings = []
+    for seconds in (1, 2):
+        video = tmp_path / str(seconds) / "recording.wav"
+        video.parent.mkdir()
+        with wave.open(str(video), "wb") as stream:
+            stream.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            stream.writeframes(bytes(32000 * seconds))
+        recordings.append(str(video))
+        assert main(["extract", str(video), "--out-root", str(root), "--only", "audio"]) == 0
+        assert (
+            main(["transcript", str(video), "--out-root", str(root), "--asr-backend", "fake"]) == 0
+        )
+
+    lengths = []
+    for wav in root.glob("*/audio.wav"):
+        with wave.open(str(wav)) as stream:
+            lengths.append(stream.getnframes())
+    assert sorted(lengths) == [16000, 32000]
+    assert len(fake_asr.calls) == 2
+    assert (
+        main(
+            [
+                "extract",
+                recordings[1],
+                "--out",
+                str(root / "recording"),
+                "--only",
+                "audio",
+                "--force",
+            ]
+        )
+        == 1
+    )
+    shutil.rmtree(root / "recording")  # B still owns its existing cache after A is cleared.
+    assert (
+        main(["transcript", recordings[1], "--out-root", str(root), "--asr-backend", "fake"]) == 0
+    )
+    assert len(fake_asr.calls) == 2

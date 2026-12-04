@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Recordings with the same filename in different directories now use separate working folders for extraction and point queries.
+
 ## [0.5.0] - 2026-11-15
 
 ### Added

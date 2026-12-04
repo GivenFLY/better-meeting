@@ -22,7 +22,7 @@ uv tool install better-meeting   # global `bm` command
 bm extract meeting.mp4      # `bm meeting.mp4` works too
 ```
 
-Output goes to `runs/<video-name>/` — **one folder per video, never shared**. Override the root with `--out-root DIR`, or pin an exact folder with `--out DIR`.
+Output goes to `runs/<video-name>/` — **one folder per video, never shared**. Override the root with `--out-root DIR`, or pin an exact folder with `--out DIR`. A name collision or an older cache with no source recorded gets a separate folder with a short path hash. An exact folder must be empty or belong to this source path.
 
 Stages are cached in that folder; re-running the same video is cheap and resumes where it stopped. `--force` redoes everything. `--only audio|transcribe|frames|ocr|bundle` stops early.
 
