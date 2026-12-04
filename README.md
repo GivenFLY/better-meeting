@@ -133,7 +133,7 @@ for f in recordings/*.mp4; do bm "$f"; done              # batch: one folder per
 
 ### One folder per video
 
-Every recording gets its own working folder, `runs/<video-name>/` by default. Running the same file again reuses its cache, and a different file lands in a different folder. `--out-root` changes the root, and `--out` pins an exact folder.
+Every recording gets its own working folder, `runs/<video-name>/` by default. Running the same file again reuses its cache, and a different file lands in a different folder. `--out-root` changes the root, and `--out` pins an exact folder. If the default folder is already in use for another source path or holds a cache from an older version, bm leaves it in place and appends a short path hash to the new folder name. An explicit `--out` must be empty or belong to the same source path, even with `--force`.
 
 ```text
 runs/standup-2026-08-20/

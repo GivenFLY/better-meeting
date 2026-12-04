@@ -17,10 +17,13 @@ the result directly.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -308,9 +311,49 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-def resolve_out(args: argparse.Namespace) -> Path:
-    """Every video gets its own folder: ``--out`` if given, else ``<out-root>/<stem>``."""
-    return args.out if args.out is not None else args.out_root / args.video.stem
+def _source_key(video: Path) -> str:
+    return hashlib.sha256(os.fsencode(video.resolve())).hexdigest()
+
+
+def _claim_work(work: Path, key: str) -> bool:
+    """Atomically mark an empty folder without adopting somebody else's cache."""
+    try:
+        work.mkdir(parents=True, exist_ok=True)
+    except FileExistsError:
+        return False
+    marker = work / ".bm-source"
+    if any(not entry.name.startswith(".bm-claim-") for entry in work.iterdir()):
+        return False
+    # Renaming a nonempty directory publishes its owner in one step and cannot replace a winner.
+    with tempfile.TemporaryDirectory(prefix=".bm-claim-", dir=work) as tmp:
+        staged = Path(tmp)
+        (staged / key).touch()
+        try:
+            staged.rename(marker)
+        except OSError:
+            if marker.is_dir():
+                return False
+            raise
+    return True
+
+
+def _recording_work(video: Path, root: Path, out: Path | None = None) -> Path:
+    key = _source_key(video)
+    if out is None:
+        # Leave room for the suffix even when the input filename fills a directory entry.
+        prefix = video.stem if len(os.fsencode(video.stem)) <= 242 else "recording"
+        alternate = root / f"{prefix}-{key[:12]}"
+        if (alternate / ".bm-source" / key).is_file():
+            return alternate
+        folders = [root / video.stem, alternate]
+    else:
+        folders = [out]
+    for work in folders:
+        if _claim_work(work, key) or (work / ".bm-source" / key).is_file():
+            return work
+    raise BmError(
+        f"{work} already contains output without a matching source; choose an empty folder"
+    )
 
 
 def parse_opts(pairs: list[str]) -> dict[str, Any]:
@@ -337,7 +380,7 @@ def _grab_at(video: Path, at: str, out: Path | None, out_root: Path, width: int)
 
     _require_file(video)
     t = parse_ts(at)
-    path = out or out_root / video.stem / "frames_at" / f"{ts_file(t)}.jpg"
+    path = out or _recording_work(video, out_root) / "frames_at" / f"{ts_file(t)}.jpg"
     path.parent.mkdir(parents=True, exist_ok=True)
     grab_frame(video, t, path, width)
     return path
@@ -346,8 +389,9 @@ def _grab_at(video: Path, at: str, out: Path | None, out_root: Path, width: int)
 def cmd_extract(a: argparse.Namespace) -> None:
     from .pipeline import run_pipeline
 
-    a.out = resolve_out(a)
+    _require_file(a.video)
     a.asr_opts = parse_opts(a.opt)
+    a.out = _recording_work(a.video, a.out_root, a.out)
     run_pipeline(a)
 
 
@@ -386,7 +430,7 @@ def cmd_transcript(a: argparse.Namespace) -> None:
         lang,
         a.asr_model,
         a.asr_backend,
-        a.out_root / a.video.stem,
+        _recording_work(a.video, a.out_root),
         parse_opts(a.opt),
         a.force,
     )
@@ -466,7 +510,7 @@ def cmd_live(a: argparse.Namespace) -> None:
     capture.fps = a.fps
     name = a.name or datetime.now().strftime("live-%Y%m%d-%H%M%S")
     work = a.out_root / name
-    if work.exists() and any(work.iterdir()):
+    if work.exists() and (not work.is_dir() or any(work.iterdir())):
         raise BmError(f"{work} already holds a recording; pick another --name")
 
     sources = list(live.SOURCES)
@@ -479,7 +523,8 @@ def cmd_live(a: argparse.Namespace) -> None:
             "meeting has one, or use --asr-backend parakeet for mixed speech"
         )
 
-    work.mkdir(parents=True, exist_ok=True)
+    if not _claim_work(work, "live"):
+        raise BmError(f"{work} already holds a recording; pick another --name")
     options = live.LiveOptions(
         lang=None if a.lang == "auto" else a.lang,
         opts=opts,
@@ -489,6 +534,7 @@ def cmd_live(a: argparse.Namespace) -> None:
     )
     transcript = live.run_session(capture, window, tracks, work, backend, model, options)
     recording = live.mux(work, tracks, a.out_root / name, capture.picture)
+    (work / ".bm-source" / "live").rename(work / ".bm-source" / _source_key(recording))
 
     # The artifacts are built as `bm extract` builds them, around the live transcript.
     ns = build_parser().parse_args(["extract", str(recording)])
