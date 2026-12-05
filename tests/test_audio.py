@@ -114,6 +114,22 @@ def test_extract_audio_does_not_delay_a_file_with_one_stream(tmp_path, ffmpeg):
     assert first_sound(extract(make_clip(tmp_path, TONE))) < 0.001
 
 
+def test_extract_audio_keeps_silence_before_a_single_late_stream(tmp_path, ffmpeg):
+    clip = tmp_path / "clip.mkv"
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    cmd += ["-f", "lavfi", "-i", "color=c=black:s=64x64:r=10:d=2"]
+    cmd += ["-itsoffset", "0.5", "-t", "1", "-f", "lavfi", "-i", TONE]
+    cmd += ["-c:a", "pcm_s16le", "-output_ts_offset", "2", str(clip)]
+    subprocess.run(cmd, check=True)
+
+    samples = extract(clip)
+    assert len(samples) == 24000
+    assert 0.5 <= first_sound(samples) < 0.501
+    window = extract(clip, start=0.4, duration=0.2)
+    assert len(window) == 3200
+    assert 0.1 <= first_sound(window) < 0.101
+
+
 def test_extract_audio_uses_one_stream_when_ffmpeg_cannot_make_the_mix(tmp_path, ffmpeg):
     """ffmpeg has no decoder for the second stream: its codec name is changed in the file."""
     silence = "anullsrc=sample_rate=16000:channel_layout=mono"
