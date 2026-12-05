@@ -63,6 +63,10 @@ def test_select_shots_under_budget_returns_all_with_text():
     assert select_shots(SCREEN, 60, 30) == [SCREEN[0]]
 
 
+def test_select_shots_zero_budget_returns_no_shots():
+    assert select_shots(SCREEN, 60, 0) == []
+
+
 def test_fallback_shots_even_spacing():
     frames = [{"t": float(i), "path": f"/{i}.jpg"} for i in range(9)]
     assert [s["t"] for s in fallback_shots(frames, 3)] == [0.0, 3.0, 6.0]
