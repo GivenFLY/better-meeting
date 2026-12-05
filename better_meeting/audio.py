@@ -82,4 +82,8 @@ def extract_audio(
     # With one stream the range is also cut after decoding. Before -i, -ss seeks by
     # one stream, the video stream if there is one: a range that starts before the
     # first frame of that stream then loses its audio.
-    run([*FFMPEG, "-i", str(video), "-vn", *span, *out])
+    filters = []
+    if len(starts) == 1 and starts[0] > 0:
+        # WAV has no start timestamp. Pad every channel and trim from the file's origin.
+        filters = ["-af", f"asetpts=PTS-STARTPTS,adelay={starts[0] * 1000:.3f}:all=1"]
+    run([*FFMPEG, "-i", str(video), "-vn", *filters, *span, *out])
