@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- `bm extract --max-shots 0` now omits screenshots even when OCR finds text.
+
 ## [0.5.0] - 2026-11-15
 
 ### Added

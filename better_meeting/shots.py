@@ -25,8 +25,10 @@ def select_shots(
     with the most new text wins each bucket, so shots are spread over the whole
     meeting; leftover slots go to the most text-heavy remaining events.
     """
+    if max_shots <= 0:
+        return []
     candidates = [e for e in screen if e["added"]]
-    if not candidates or max_shots <= 0 or len(candidates) <= max_shots:
+    if len(candidates) <= max_shots:
         return candidates
 
     duration = duration or (candidates[-1]["t"] + 1)
